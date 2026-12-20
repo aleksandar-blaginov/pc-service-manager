@@ -1,9 +1,15 @@
 package com.pcservice.ui;
 
+import com.pcservice.model.RepairOrder;
+import com.pcservice.util.CsvExporter;
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
-
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainFrame extends JFrame {
 
@@ -13,6 +19,7 @@ public class MainFrame extends JFrame {
     private final JProgressBar progressBar;
     private final JTabbedPane tabbedPane;
     private final OrdersPanel ordersPanel;
+    private final ClientsPanel clientsPanel;
 
     public MainFrame() {
         setTitle("ByteFix — Управление на компютърен сервиз");
@@ -21,13 +28,19 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        ordersPanel = new OrdersPanel(this);
-        tabbedPane.addTab("Поръчки за ремонт", ordersIcon, ordersPanel);
-        
         ImageIcon appIcon = WelcomeFrame.loadIcon("/images/logo.png", 32, 32);
         if (appIcon != null) {
             setIconImage(appIcon.getImage());
         }
+
+        // Създаваме statusLabel и progressBar ПЪРВИ, защото панелите ги ползват при зареждане
+        statusLabel = new JLabel("Готово");
+        statusLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+
+        progressBar = new JProgressBar(0, 100);
+        progressBar.setPreferredSize(new Dimension(200, 18));
+        progressBar.setStringPainted(true);
+        progressBar.setVisible(false);
 
         setJMenuBar(buildMenuBar());
 
@@ -58,29 +71,28 @@ public class MainFrame extends JFrame {
         topBar.add(brandPanel, BorderLayout.WEST);
         topBar.add(backButton, BorderLayout.EAST);
 
-        // Табове
+        // Табове с реалните панели
         tabbedPane = new JTabbedPane();
         tabbedPane.setFont(new Font("SansSerif", Font.BOLD, 13));
 
         ImageIcon ordersIcon = WelcomeFrame.loadIcon("/images/orders.png", 18, 18);
         ImageIcon clientsIcon = WelcomeFrame.loadIcon("/images/clients.png", 18, 18);
 
-        tabbedPane.addTab("Поръчки за ремонт", ordersIcon, createPlaceholder("Поръчки за ремонт"));
-        tabbedPane.addTab("Клиенти", clientsIcon, createPlaceholder("Управление на клиенти"));
+        ordersPanel = new OrdersPanel(this);
+        clientsPanel = new ClientsPanel(this);
 
-        // Долна статус лента + JProgressBar (за SwingWorker в Етап 4)
+        // Добавяме бутона за CSV експорт в панела с поръчки
+        JButton exportBtn = new JButton("Експорт CSV");
+        exportBtn.addActionListener(e -> startCsvExport());
+        ordersPanel.getBottomLeftButtons().add(exportBtn);
+
+        tabbedPane.addTab("Поръчки за ремонт", ordersIcon, ordersPanel);
+        tabbedPane.addTab("Клиенти", clientsIcon, clientsPanel);
+
+        // Долна статус лента
         JPanel statusBar = new JPanel(new BorderLayout(12, 0));
         statusBar.setBorder(new EmptyBorder(6, 14, 6, 14));
         statusBar.setBackground(new Color(235, 240, 246));
-
-        statusLabel = new JLabel("Готово");
-        statusLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
-
-        progressBar = new JProgressBar(0, 100);
-        progressBar.setPreferredSize(new Dimension(200, 18));
-        progressBar.setStringPainted(true);
-        progressBar.setVisible(false);
-
         statusBar.add(statusLabel, BorderLayout.WEST);
         statusBar.add(progressBar, BorderLayout.EAST);
 
@@ -94,13 +106,20 @@ public class MainFrame extends JFrame {
         JMenuBar menuBar = new JMenuBar();
 
         JMenu fileMenu = new JMenu("Файл");
+
+        JMenuItem exportItem = new JMenuItem("Експорт на поръчки (CSV)...");
+        exportItem.addActionListener(e -> startCsvExport());
+
         JMenuItem homeItem = new JMenuItem("Начален екран");
         homeItem.addActionListener(e -> {
             dispose();
             new WelcomeFrame().setVisible(true);
         });
+
         JMenuItem exitItem = new JMenuItem("Изход");
         exitItem.addActionListener(e -> System.exit(0));
+
+        fileMenu.add(exportItem);
         fileMenu.add(homeItem);
         fileMenu.addSeparator();
         fileMenu.add(exitItem);
@@ -121,10 +140,32 @@ public class MainFrame extends JFrame {
         return menuBar;
     }
 
-    private JPanel createPlaceholder(String text) {
-        JPanel panel = new JPanel(new GridBagLayout());
-        panel.add(new JLabel(text));
-        return panel;
+    private void startCsvExport() {
+        List<RepairOrder> ordersToExport = new ArrayList<>(ordersPanel.getCurrentOrders());
+        if (ordersToExport.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Няма поръчки за експорт.", "CSV експорт", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Запазване на поръчки като CSV");
+        chooser.setSelectedFile(new File("repair_orders.csv"));
+        chooser.setFileFilter(new FileNameExtensionFilter("CSV файлове (*.csv)", "csv"));
+
+        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+            File file = chooser.getSelectedFile();
+            if (!file.getName().toLowerCase().endsWith(".csv")) {
+                file = new File(file.getAbsolutePath() + ".csv");
+            }
+            progressBar.setValue(0);
+            progressBar.setVisible(true);
+            setStatusText("Експортиране на поръчки в CSV...");
+            new CsvExporter(this, ordersToExport, file).execute();
+        }
+    }
+
+    public void refreshOrders() {
+        ordersPanel.loadOrders();
     }
 
     public void setStatusText(String text) {
@@ -134,7 +175,4 @@ public class MainFrame extends JFrame {
     public JProgressBar getProgressBar() {
         return progressBar;
     }
-    public void refreshOrders() { 
-        ordersPanel.loadOrders(); 
-    }
-}
+} 
