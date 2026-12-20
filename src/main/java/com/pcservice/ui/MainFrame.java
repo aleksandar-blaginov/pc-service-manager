@@ -4,6 +4,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 
+
 public class MainFrame extends JFrame {
 
     private static final Color PRIMARY_DARK = new Color(24, 54, 96);
@@ -11,6 +12,7 @@ public class MainFrame extends JFrame {
     private final JLabel statusLabel;
     private final JProgressBar progressBar;
     private final JTabbedPane tabbedPane;
+    private final OrdersPanel ordersPanel;
 
     public MainFrame() {
         setTitle("ByteFix — Управление на компютърен сервиз");
@@ -19,6 +21,9 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
+        ordersPanel = new OrdersPanel(this);
+        tabbedPane.addTab("Поръчки за ремонт", ordersIcon, ordersPanel);
+        
         ImageIcon appIcon = WelcomeFrame.loadIcon("/images/logo.png", 32, 32);
         if (appIcon != null) {
             setIconImage(appIcon.getImage());
@@ -128,5 +133,8 @@ public class MainFrame extends JFrame {
 
     public JProgressBar getProgressBar() {
         return progressBar;
+    }
+    public void refreshOrders() { 
+        ordersPanel.loadOrders(); 
     }
 }
